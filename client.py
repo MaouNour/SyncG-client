@@ -84,12 +84,14 @@ def get_games_pathes_ENV() -> list[str]:
 
 
 def regex_prefix(pattern: str) -> str:
-    """CHANGED (extracted): folder the regex search starts walking from."""
-    return pattern.split(r"\.")[0].split("*")[0].split("?")[0]
+    """Literal part of the regex up to the last '/' before the first special char."""
+    m = re.search(r"[.*?+\[\](){}|^$\\]", pattern)
+    lit = pattern[: m.start()] if m else pattern
+    return lit[: lit.rfind("/") + 1]
 
 
-def get_games_pathes_REGEX(raw: list[str] | None = None) -> list[str]:
-    if raw is None:  # CHANGED: patterns can now come from the settings
+def get_games_pathes_REGEX(raw: list[str] | None = None, suffixes: list[str] | None = None) -> list[str]:
+    if raw is None:
         raw = os.environ.get("SYNCG_REG", "").split(os.pathsep)
     patterns = [re.compile(p) for p in raw if p]
     games = []
@@ -98,16 +100,14 @@ def get_games_pathes_REGEX(raw: list[str] | None = None) -> list[str]:
         prefix = regex_prefix(pat.pattern)
         if not os.path.isdir(prefix):
             continue
-        for root, dirs, _ in os.walk(prefix):
-            matched = []
-            for d in dirs:
-                full = os.path.join(root, d)
-                if pat.search(full):
-                    matched.append(full)
-            games.extend(matched)
-            dirs[:] = [d for d in dirs if os.path.join(root, d) not in matched]
+        for root, dirs, files in os.walk(prefix):
+            r = root.replace(os.sep, "/").rstrip("/")
+            if pat.fullmatch(r + "/") or pat.fullmatch(r):
+                # matched folder = container: its subfolders (and suffix files) are the items
+                games.extend(os.path.join(root, f) for f in files if has_suffix(f, suffixes or []))
+                games.extend(os.path.join(root, d) for d in sorted(dirs))
+                dirs[:] = []  # don't descend further
     return games
-
 
 def is_game_folder(path: str) -> bool:
     p = Path(path)
@@ -225,13 +225,14 @@ def add_games(conn, game, type_name: str = GAME_TYPE):
     conn.commit()
 
 
-def get_games_list(paths: list[str] | None = None) -> list[str]:  # CHANGED: paths arg
+def get_games_list(paths: list[str] | None = None, suffixes: list[str] | None = None) -> list[str]:
     games = []
     for path in paths or game_paths:
         if not os.path.isdir(path):
             continue
-        for d in list_dir(path)[1]:
-            games.append(os.path.join(path, d))
+        files, dirs = list_dir(path)
+        games.extend(os.path.join(path, f) for f in files if has_suffix(f, suffixes or []))
+        games.extend(os.path.join(path, d) for d in dirs)
     return games
 
 
@@ -355,13 +356,13 @@ def find_games(conn) -> list[tuple[str, str]]:
             else PRESETS.get(type_, {}).get("suffixes", [])
         )
         if method == "regex":
-            items = get_games_pathes_REGEX([path])
+            items = get_games_pathes_REGEX([path],suffixes)
         elif method == "redwn":
             items = get_games_list_REDWN([path], suffixes)
         elif method == "suffix":
             items = get_files_by_suffix([path], suffixes)
         else:
-            items = get_games_list([path])
+            items = get_games_list([path] ,suffixes)
         for item in items:
             if not is_ignored(item, ignored):
                 found.setdefault(item, type_)  # first source wins if paths overlap
