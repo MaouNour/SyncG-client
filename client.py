@@ -370,7 +370,7 @@ def find_games(conn) -> list[tuple[str, str]]:
 
 
 def api_post(path: str, payload: dict, token: str | None = None) -> dict:
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "User-Agent": f"{app_name}/1.0"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(
