@@ -65,8 +65,6 @@ def prepare_source(src: dict) -> tuple[dict, str | None]:
     else:
         path = os.path.abspath(os.path.expanduser(path))
         warn = None if os.path.isdir(path) else "that folder doesn't exist (yet)"
-    if method not in SUFFIX_METHODS:
-        suffixes = []
     return {"path": path, "method": method, "type": type_, "suffixes": suffixes}, warn
 
 
