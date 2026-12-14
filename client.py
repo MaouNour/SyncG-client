@@ -317,7 +317,7 @@ PRESETS = {
     },
     "games": {
         "method": "redwn",
-        "suffixes": [".exe", ".zip", ".tar.*", ".7z", ".rar", ".iso"],
+        "suffixes": [".exe", ".zip", ".tar.*", ".7z", ".rar", ".iso",".nsp",".xci",".nup",".pkg"],
     },
     "os": {
         "method": "suffix",
