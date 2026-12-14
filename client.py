@@ -101,6 +101,8 @@ def get_games_pathes_REGEX(raw: list[str] | None = None, suffixes: list[str] | N
         if not os.path.isdir(prefix):
             continue
         for root, dirs, files in os.walk(prefix):
+            dirs[:] = [d for d in dirs if not is_hidden(d)]
+            files = [f for f in files if not is_hidden(f)]
             r = root.replace(os.sep, "/").rstrip("/")
             if pat.fullmatch(r + "/") or pat.fullmatch(r):
                 # matched folder = container: its subfolders (and suffix files) are the items
@@ -140,6 +142,7 @@ def find_unmanaged_games(root: str, known: set[str]) -> list[str]:
     results: list[str] = []
 
     for dirpath, dirs, _files in os.walk(root):
+        dirs[:] = [d for d in dirs if not is_hidden(d)]
         real = os.path.realpath(dirpath)
         if real in known:
             dirs[:] = []
@@ -152,10 +155,18 @@ def find_unmanaged_games(root: str, known: set[str]) -> list[str]:
     return results
 
 
+IGNORE_PREFIX = "!"
+
+
+def is_hidden(name: str) -> bool:
+    """NEW: files / folders starting with '!' are ignored by every method."""
+    return name.startswith(IGNORE_PREFIX)
+
+
 def list_dir(path: str | Path) -> tuple[list[str], list[str]]:
     p = Path(path)
-    files = sorted(e.name for e in p.iterdir() if e.is_file())
-    dirs = sorted(e.name for e in p.iterdir() if e.is_dir())
+    files = sorted(e.name for e in p.iterdir() if e.is_file() and not is_hidden(e.name))
+    dirs = sorted(e.name for e in p.iterdir() if e.is_dir() and not is_hidden(e.name))
     return files, dirs
 
 
@@ -272,14 +283,18 @@ def get_games_list_REDWN(
 # NEW: "suffix way"
 def get_files_by_suffix(paths: list[str], suffixes: list[str]) -> list[str]:
     """Every file under `paths` (recursively) whose name ends with one of `suffixes`."""
-    return [
-        os.path.join(root, f)
-        for path in paths
-        if os.path.isdir(path)
-        for root, _dirs, files in os.walk(path)
-        for f in files
-        if has_suffix(f, suffixes)
-    ]
+    found = []
+    for path in paths:
+        if not os.path.isdir(path):
+            continue
+        for root, dirs, files in os.walk(path):
+            dirs[:] = [d for d in dirs if not is_hidden(d)]
+            found.extend(
+                os.path.join(root, f)
+                for f in files
+                if not is_hidden(f) and has_suffix(f, suffixes)
+            )
+    return found
 
 
 def get_config(conn, key: str) -> str | None:
@@ -364,7 +379,7 @@ def find_games(conn) -> list[tuple[str, str]]:
         else:
             items = get_games_list([path] ,suffixes)
         for item in items:
-            if not is_ignored(item, ignored):
+            if not is_hidden(os.path.basename(item)) and not is_ignored(item, ignored):
                 found.setdefault(item, type_)  # first source wins if paths overlap
     return list(found.items())
 
