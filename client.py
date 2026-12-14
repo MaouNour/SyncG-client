@@ -408,13 +408,15 @@ def ensure_registered(conn) -> str|None:
     # CHANGED: identified by the USERNAME env var (was the hostname)
     name = (os.environ.get("SYNCG_NAME") or os.environ.get("USERNAME") or getpass.getuser())[:50]
     # a saved token only belongs to the name it was registered with
-    token = get_config(conn, "token") if get_config(conn, "name") == name else None
+    # CHANGED: one name/token pair per server, so switching SYNCG_SERVER just works
+    name_key, token_key = f"name:{SERVER_URL}", f"token:{SERVER_URL}"
+    token = get_config(conn, token_key) if get_config(conn, name_key) == name else None
 
     res = api_post("/register", {"name": name, "token": token})
 
     if res["created"]:
-        set_config(conn, "name", res["name"])
-        set_config(conn, "token", res["token"])
+        set_config(conn, name_key, res["name"])
+        set_config(conn, token_key, res["token"])
         print(f"Registered as '{res['name']}'")
         return res["token"]
 

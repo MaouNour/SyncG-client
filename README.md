@@ -38,6 +38,10 @@ With no configuration, it scans `~/sync`.
 
 Sources saved from `settings.py` take priority over the variables above.
 
+### Multiple servers
+
+The token is stored per server URL, so you can switch `SYNCG_SERVER` between, say, `http://127.0.0.1:8000` and your cloud server without touching the database. Each server registers you once, the first time you sync to it.
+
 ## Finding methods
 
 Each source (path) can use its own method:
